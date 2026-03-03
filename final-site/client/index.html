@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎭 בלוף! משחק הקוויז</title>
+<script src="https://cdn.socket.io/4.6.1/socket.io.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;700;900&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#0d0d1a; --card:#16162a; --accent:#f72585; --accent2:#7209b7;
+  --accent3:#4cc9f0; --gold:#ffd60a; --text:#e8e8f0; --muted:#8888aa;
+  --green:#06d6a0; --red:#ef233c;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:'Rubik',sans-serif;min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;top:-50%;left:-50%;width:200%;height:200%;
+  background:radial-gradient(ellipse at 20% 20%,rgba(114,9,183,.15) 0%,transparent 50%),
+             radial-gradient(ellipse at 80% 80%,rgba(247,37,133,.1) 0%,transparent 50%);
+  pointer-events:none;z-index:0;}
+
+.screen{display:none;position:relative;z-index:1;min-height:100vh;padding:20px 16px;padding-bottom:80px;}
+.screen.active{display:flex;flex-direction:column;align-items:center;justify-content:center;}
+
+/* TITLE */
+.game-title{font-family:'Heebo',sans-serif;font-size:clamp(3rem,12vw,6rem);font-weight:900;
+  background:linear-gradient(135deg,var(--accent),var(--accent2),var(--accent3));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  text-align:center;line-height:1;animation:titlePulse 3s ease-in-out infinite;}
+@keyframes titlePulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.3)}}
+.subtitle{color:var(--muted);text-align:center;margin:10px 0 36px;font-size:1.1rem;}
+
+/* FORM */
+.section{width:100%;max-width:420px;}
+.input-group{margin-bottom:14px;}
+.input-group label{display:block;margin-bottom:6px;color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:1px;}
+.input-group input,.input-group select{
+  width:100%;padding:14px 18px;background:var(--card);
+  border:2px solid rgba(255,255,255,.1);border-radius:12px;
+  color:var(--text);font-family:'Rubik',sans-serif;font-size:1rem;
+  transition:border-color .3s;text-align:right;}
+.input-group input:focus,.input-group select:focus{outline:none;border-color:var(--accent);}
+
+.btn{width:100%;padding:15px;border:none;border-radius:12px;
+  font-family:'Rubik',sans-serif;font-size:1rem;font-weight:700;cursor:pointer;transition:all .2s;}
+.btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;
+  box-shadow:0 4px 20px rgba(247,37,133,.4);}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(247,37,133,.5);}
+.btn-primary:disabled{opacity:.5;cursor:default;transform:none;}
+.btn-secondary{background:var(--card);color:var(--text);border:2px solid rgba(255,255,255,.1);margin-top:10px;}
+.btn-secondary:hover{border-color:var(--accent3);}
+.btn:active{transform:scale(.97);}
+.divider{text-align:center;color:var(--muted);margin:14px 0;font-size:.85rem;}
+
+/* ROOM CODE */
+.code-display{background:var(--card);border:2px solid var(--accent3);border-radius:16px;padding:20px;text-align:center;margin-bottom:20px;}
+.code-display .lbl{font-size:.75rem;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:1px;}
+.code-display .code{font-family:'Heebo',sans-serif;font-size:3rem;font-weight:900;color:var(--accent3);letter-spacing:8px;}
+
+/* PLAYERS GRID */
+.players-grid{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:20px 0;max-width:500px;}
+.player-chip{background:var(--card);border:2px solid rgba(255,255,255,.1);border-radius:30px;
+  padding:9px 18px;display:flex;align-items:center;gap:8px;font-weight:600;
+  animation:popIn .3s cubic-bezier(.34,1.56,.64,1);}
+.player-chip.host{border-color:var(--gold);}
+@keyframes popIn{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+
+/* ROUND BADGE */
+.round-badge{background:linear-gradient(135deg,var(--accent),var(--accent2));
+  border-radius:30px;padding:6px 20px;font-size:.85rem;font-weight:700;
+  margin-bottom:20px;display:inline-block;}
+
+/* QUESTION CARD */
+.q-card{background:var(--card);border:2px solid rgba(255,255,255,.08);border-radius:24px;
+  padding:28px;max-width:600px;width:100%;text-align:center;
+  box-shadow:0 20px 60px rgba(0,0,0,.4);margin-bottom:20px;}
+.phase-label{font-size:.7rem;text-transform:uppercase;letter-spacing:2px;color:var(--muted);margin-bottom:6px;}
+.cat-label{font-size:.85rem;font-weight:700;margin-bottom:8px;}
+.q-text{font-size:clamp(1.1rem,3vw,1.45rem);font-weight:600;line-height:1.6;margin-bottom:8px;}
+.q-hint{color:var(--muted);font-size:.9rem;}
+
+/* TIMER */
+.timer-wrap{position:relative;width:76px;height:76px;margin:0 auto 18px;}
+.timer-wrap svg{transform:rotate(-90deg);}
+.timer-wrap circle{fill:none;stroke-width:6;}
+.timer-bg{stroke:rgba(255,255,255,.1);}
+.timer-fg{stroke:var(--accent3);stroke-linecap:round;transition:stroke-dashoffset .5s linear,stroke .5s;}
+.timer-num{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  font-family:'Heebo',sans-serif;font-size:1.5rem;font-weight:900;}
+
+/* TEXTAREA */
+.bluff-area{width:100%;max-width:600px;}
+.bluff-area textarea{
+  width:100%;padding:14px 18px;background:var(--card);
+  border:2px solid rgba(255,255,255,.1);border-radius:16px;
+  color:var(--text);font-family:'Rubik',sans-serif;font-size:1rem;
+  resize:none;height:90px;text-align:right;transition:border-color .3s;}
+.bluff-area textarea:focus{outline:none;border-color:var(--accent);}
+
+/* ANSWER OPTIONS */
+.choices{display:flex;flex-direction:column;gap:10px;max-width:600px;width:100%;margin-top:16px;}
+.choice-btn{background:var(--card);border:2px solid rgba(255,255,255,.1);border-radius:14px;
+  padding:14px 20px;color:var(--text);font-family:'Rubik',sans-serif;font-size:.95rem;
+  font-weight:500;cursor:pointer;transition:all .2s;text-align:right;position:relative;}
+.choice-btn:hover:not(:disabled){border-color:var(--accent3);background:rgba(76,201,240,.1);transform:translateX(-4px);}
+.choice-btn.selected{border-color:var(--accent3);background:rgba(76,201,240,.15);}
+.choice-btn.correct{border-color:var(--green)!important;background:rgba(6,214,160,.15)!important;}
+.choice-btn.wrong{border-color:var(--red)!important;background:rgba(239,35,60,.15)!important;}
+.choice-btn.fooled{border-color:var(--accent)!important;background:rgba(247,37,133,.15)!important;}
+.choice-btn:disabled{cursor:default;}
+.voted-badge{position:absolute;left:14px;top:50%;transform:translateY(-50%);
+  font-size:.7rem;color:var(--muted);}
+
+/* REVEAL */
+.reveal-list{width:100%;max-width:600px;}
+.reveal-item{background:var(--card);border:2px solid rgba(255,255,255,.08);border-radius:14px;
+  padding:14px 18px;margin-bottom:10px;animation:slideIn .4s cubic-bezier(.34,1.56,.64,1) both;}
+@keyframes slideIn{from{transform:translateY(20px);opacity:0}}
+.reveal-answer{font-size:1rem;font-weight:600;margin-bottom:5px;}
+.reveal-who{font-size:.82rem;color:var(--muted);}
+.tag{display:inline-block;border-radius:20px;padding:2px 10px;font-size:.72rem;font-weight:700;margin-left:6px;}
+.tag-real{background:rgba(6,214,160,.2);color:var(--green);border:1px solid var(--green);}
+.tag-bluff{background:rgba(247,37,133,.2);color:var(--accent);border:1px solid var(--accent);}
+
+/* SCORES */
+.score-list{width:100%;max-width:500px;}
+.score-item{display:flex;align-items:center;gap:14px;background:var(--card);
+  border-radius:14px;padding:14px 18px;margin-bottom:8px;
+  border:2px solid rgba(255,255,255,.06);animation:slideIn .4s cubic-bezier(.34,1.56,.64,1) both;}
+.score-item:nth-child(1){border-color:var(--gold);}
+.score-item:nth-child(2){border-color:#b0bec5;}
+.score-item:nth-child(3){border-color:#cd7f32;}
+.score-rank{font-family:'Heebo',sans-serif;font-size:1.4rem;font-weight:900;width:28px;text-align:center;}
+.score-name{flex:1;font-weight:600;}
+.score-pts{font-family:'Heebo',sans-serif;font-size:1.4rem;font-weight:900;color:var(--accent3);}
+
+/* STATUS BAR */
+.status-bar{position:fixed;bottom:0;left:0;right:0;background:rgba(13,13,26,.96);
+  backdrop-filter:blur(10px);border-top:1px solid rgba(255,255,255,.08);
+  padding:10px 20px;display:flex;align-items:center;justify-content:space-between;z-index:100;}
+.status-players{font-size:.8rem;color:var(--muted);}
+.status-you{font-weight:700;color:var(--accent3);font-size:.9rem;}
+
+/* WAITING DOTS */
+.dots::after{content:'...';animation:dots 1.5s steps(3,end) infinite;}
+@keyframes dots{0%{content:'.'}33%{content:'..'}66%{content:'...'}}
+
+h2{font-family:'Heebo',sans-serif;font-size:1.9rem;font-weight:900;text-align:center;margin-bottom:8px;}
+.muted{color:var(--muted);text-align:center;margin-bottom:16px;}
+.err{color:var(--red);text-align:center;margin-top:8px;font-size:.88rem;min-height:18px;}
+
+/* SETTINGS (host) */
+.cat-grid{display:flex;flex-wrap:wrap;gap:8px;}
+.cat-label-btn{display:flex;align-items:center;gap:6px;cursor:pointer;
+  background:var(--card);padding:8px 14px;border-radius:20px;border:2px solid rgba(255,255,255,.12);
+  font-size:.9rem;transition:border-color .2s;}
+.cat-label-btn:hover{border-color:var(--accent3);}
+.cat-label-btn input{accent-color:var(--accent);}
+
+/* COUNTER PILL */
+.counter-pill{background:rgba(76,201,240,.15);border:1px solid var(--accent3);
+  border-radius:20px;padding:4px 14px;font-size:.82rem;color:var(--accent3);
+  text-align:center;margin-bottom:12px;}
+
+/* CONFETTI */
+.confetti-layer{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:999;}
+.emoji-float{position:absolute;font-size:2rem;animation:floatUp 3s ease-out forwards;}
+@keyframes floatUp{from{opacity:1;transform:translateY(0) rotate(0deg)}to{opacity:0;transform:translateY(-100vh) rotate(720deg)}}
+
+/* COPY BTN */
+.copy-btn{background:none;border:1px solid var(--accent3);border-radius:8px;
+  color:var(--accent3);padding:4px 12px;font-size:.8rem;cursor:pointer;margin-top:6px;
+  font-family:'Rubik',sans-serif;transition:all .2s;}
+.copy-btn:hover{background:var(--accent3);color:var(--bg);}
+</style>
+</head>
+<body>
+
+<!-- LOBBY -->
+<div id="s-lobby" class="screen active">
+  <div class="game-title">🎭 בלוף!</div>
+  <p class="subtitle">הטע את חבריך — נצח בחוכמה</p>
+  <div class="section">
+    <div class="input-group">
+      <label>השם שלך</label>
+      <input type="text" id="myName" placeholder="מה קוראים לך?" maxlength="20" />
+    </div>
+    <button class="btn btn-primary" onclick="createRoom()">🎮 צור חדר חדש</button>
+    <div class="divider">— או הצטרף לחדר —</div>
+    <div class="input-group">
+      <label>קוד חדר</label>
+      <input type="text" id="roomInput" placeholder="הכנס קוד" maxlength="4"
+        style="text-transform:uppercase;letter-spacing:4px;text-align:center;" />
+    </div>
+    <button class="btn btn-secondary" onclick="joinRoom()">🚪 הצטרף</button>
+    <div class="err" id="lobbyErr"></div>
+  </div>
+</div>
+
+<!-- WAITING -->
+<div id="s-waiting" class="screen">
+  <h2>🎭 בלוף!</h2>
+  <div class="code-display">
+    <div class="lbl">קוד החדר — שתף עם חברים</div>
+    <div class="code" id="dispCode">----</div>
+    <button class="copy-btn" onclick="copyCode()">📋 העתק</button>
+  </div>
+  <p class="muted">מחכים לשחקנים<span class="dots"></span></p>
+  <div class="players-grid" id="playersGrid"></div>
+
+  <!-- HOST SETTINGS -->
+  <div id="hostSettings" style="display:none;max-width:420px;width:100%;margin-top:4px;">
+    <div class="input-group">
+      <label>מספר סיבובים</label>
+      <select id="roundsSel">
+        <option value="5">5 סיבובים</option>
+        <option value="8">8 סיבובים</option>
+        <option value="10">10 סיבובים</option>
+      </select>
+    </div>
+    <div class="input-group">
+      <label>קטגוריות</label>
+      <div class="cat-grid">
+        <label class="cat-label-btn"><input type="checkbox" id="c_trivia" checked> 🧠 טריוויה</label>
+        <label class="cat-label-btn"><input type="checkbox" id="c_absurd" checked> 😂 אבסורד</label>
+        <label class="cat-label-btn"><input type="checkbox" id="c_friends" checked> 👥 חברים</label>
+        <label class="cat-label-btn"><input type="checkbox" id="c_popculture" checked> 🎬 תרבות פופ</label>
+      </div>
+    </div>
+    <button class="btn btn-primary" id="startBtn" onclick="startGame()" style="display:none;">🚀 התחל משחק!</button>
+    <p class="muted" id="waitHint" style="font-size:.85rem;margin-top:8px;">צריך לפחות 2 שחקנים</p>
+  </div>
+  <p class="muted" id="guestWait" style="display:none;font-size:.85rem;">מחכה שהמארח יתחיל<span class="dots"></span></p>
+</div>
+
+<!-- WRITE BLUFF -->
+<div id="s-write" class="screen">
+  <div class="round-badge" id="writeBadge">סיבוב 1 מתוך 5</div>
+  <div class="timer-wrap">
+    <svg viewBox="0 0 76 76" width="76" height="76">
+      <circle class="timer-bg" cx="38" cy="38" r="32"/>
+      <circle class="timer-fg" id="timerFg" cx="38" cy="38" r="32" stroke-dasharray="201" stroke-dashoffset="0"/>
+    </svg>
+    <div class="timer-num" id="timerNum">30</div>
+  </div>
+  <div class="q-card">
+    <div class="phase-label">📝 השאלה</div>
+    <div class="cat-label" id="writeCat"></div>
+    <div class="q-text" id="writeQ"></div>
+    <div class="q-hint" id="writeHint"></div>
+  </div>
+  <div class="bluff-area">
+    <div class="input-group">
+      <label>כתוב תשובה — אמיתית או בלוף!</label>
+      <textarea id="bluffTxt" placeholder="כתוב תשובה שתטעה את חבריך..."></textarea>
+    </div>
+    <div class="counter-pill" id="bluffCounter" style="display:none">0 מתוך 0 שלחו</div>
+    <button class="btn btn-primary" id="submitBluffBtn" onclick="submitBluff()">✅ שלח תשובה</button>
+    <div class="err" id="writeErr"></div>
+  </div>
+</div>
+
+<!-- VOTE -->
+<div id="s-vote" class="screen">
+  <div class="round-badge" id="voteBadge">בחר תשובה</div>
+  <div class="timer-wrap">
+    <svg viewBox="0 0 76 76" width="76" height="76">
+      <circle class="timer-bg" cx="38" cy="38" r="32"/>
+      <circle class="timer-fg" id="voteTimerFg" cx="38" cy="38" r="32" stroke-dasharray="201" stroke-dashoffset="0"/>
+    </svg>
+    <div class="timer-num" id="voteTimerNum">25</div>
+  </div>
+  <div class="q-card">
+    <div class="phase-label">🗳️ בחר את התשובה הנכונה</div>
+    <div class="cat-label" id="voteCat"></div>
+    <div class="q-text" id="voteQ"></div>
+  </div>
+  <div class="counter-pill" id="voteCounter" style="display:none">0 מתוך 0 הצביעו</div>
+  <div class="choices" id="choicesList"></div>
+</div>
+
+<!-- REVEAL -->
+<div id="s-reveal" class="screen">
+  <h2>🔍 גילוי האמת!</h2>
+  <p class="muted" id="revealQ" style="margin-bottom:20px;"></p>
+  <div class="reveal-list" id="revealList"></div>
+  <div id="revealRoundPts" style="margin:16px 0;text-align:center;"></div>
+  <button class="btn btn-primary" id="nextBtn" style="max-width:300px;display:none;" onclick="requestNext()">
+    ➡️ סיבוב הבא
+  </button>
+  <p class="muted" id="waitNextMsg" style="display:none;font-size:.85rem;">מחכה שהמארח יעביר<span class="dots"></span></p>
+</div>
+
+<!-- FINAL -->
+<div id="s-final" class="screen">
+  <div style="font-size:4rem;text-align:center;margin-bottom:8px;">🏆</div>
+  <h2>תוצאות סופיות!</h2>
+  <div class="score-list" id="finalList" style="margin:20px 0;"></div>
+  <button class="btn btn-primary" style="max-width:300px;" onclick="backLobby()">🔄 משחק חדש</button>
+</div>
+
+<!-- STATUS BAR -->
+<div class="status-bar" id="statusBar" style="display:none;">
+  <div class="status-players" id="statusPl"></div>
+  <div class="status-you" id="statusMe"></div>
+</div>
+
+<div class="confetti-layer" id="confettiLayer"></div>
+
+<script>
+// ─── CONFIG ──────────────────────────────────────────────────────────────────
+// 🔧 שנה את הכתובת הזו לכתובת השרת שלך ב-Railway אחרי שתפרוס!
+const SERVER_URL = window.location.hostname === 'localhost'
+  ? 'http://localhost:3001'
+  : 'https://quibluff.tech';
+
+// ─── STATE ───────────────────────────────────────────────────────────────────
+let socket, myId, myName, roomCode, isHost;
+let players = {}, scores = {}, currentQ = null;
+let timerInterval = null;
+
+// ─── CONNECT ─────────────────────────────────────────────────────────────────
+function connect() {
+  socket = io(SERVER_URL, { transports: ['websocket','polling'] });
+
+  socket.on('connect', () => { myId = socket.id; });
+  socket.on('connect_error', () => showErr('lobbyErr','לא ניתן להתחבר לשרת...'));
+
+  socket.on('room_created', (data) => {
+    roomCode = data.code;
+    isHost = true;
+    players = data.players;
+    showScreen('waiting');
+    document.getElementById('dispCode').textContent = roomCode;
+    document.getElementById('hostSettings').style.display = 'block';
+    renderPlayers();
+    updateStartBtn();
+  });
+
+  socket.on('room_joined', (data) => {
+    roomCode = data.code;
+    isHost = false;
+    players = data.players;
+    showScreen('waiting');
+    document.getElementById('dispCode').textContent = roomCode;
+    document.getElementById('guestWait').style.display = 'block';
+    renderPlayers();
+  });
+
+  socket.on('error', (data) => showErr('lobbyErr', data.msg));
+
+  socket.on('players_update', (pl) => {
+    players = pl;
+    renderPlayers();
+    if(isHost) updateStartBtn();
+  });
+
+  socket.on('round_start', (data) => {
+    scores = data.totalScores || data.scores || scores;
+    currentQ = data.question;
+    showWriteScreen(data.round, data.totalRounds);
+  });
+
+  socket.on('bluff_count', (data) => {
+    const el = document.getElementById('bluffCounter');
+    el.style.display = 'block';
+    el.textContent = `${data.submitted} מתוך ${data.total} שלחו`;
+  });
+
+  socket.on('voting_start', (data) => {
+    currentQ = data.question;
+    clearTimer();
+    showVoteScreen(data.choices);
+  });
+
+  socket.on('vote_count', (data) => {
+    const el = document.getElementById('voteCounter');
+    el.style.display = 'block';
+    el.textContent = `${data.voted} מתוך ${data.total} הצביעו`;
+  });
+
+  socket.on('reveal', (data) => {
+    clearTimer();
+    scores = data.totalScores;
+    showRevealScreen(data);
+  });
+
+  socket.on('game_over', (data) => {
+    scores = data.scores;
+    players = data.players || players;
+    clearTimer();
+    showFinalScreen();
+  });
+}
+
+// ─── LOBBY ACTIONS ───────────────────────────────────────────────────────────
+function createRoom() {
+  myName = document.getElementById('myName').value.trim();
+  if (!myName) { showErr('lobbyErr','הכנס שם!'); return; }
+  if (!socket) connect();
+  socket.emit('create_room', { name: myName });
+}
+
+function joinRoom() {
+  myName = document.getElementById('myName').value.trim();
+  const code = document.getElementById('roomInput').value.trim().toUpperCase();
+  if (!myName) { showErr('lobbyErr','הכנס שם!'); return; }
+  if (!code || code.length !== 4) { showErr('lobbyErr','הכנס קוד של 4 אותיות'); return; }
+  if (!socket) connect();
+  socket.emit('join_room', { code, name: myName });
+}
+
+function startGame() {
+  const rounds = parseInt(document.getElementById('roundsSel').value) || 5;
+  const cats = ['trivia','absurd','friends','popculture'].filter(c => document.getElementById('c_'+c)?.checked);
+  socket.emit('start_game', { code: roomCode, totalRounds: rounds, categories: cats.length ? cats : ['trivia','absurd','friends','popculture'] });
+}
+
+function copyCode() {
+  navigator.clipboard.writeText(roomCode).catch(()=>{});
+  const btn = document.querySelector('.copy-btn');
+  btn.textContent = '✅ הועתק!';
+  setTimeout(() => btn.textContent = '📋 העתק', 2000);
+}
+
+// ─── GAME ACTIONS ─────────────────────────────────────────────────────────────
+function submitBluff() {
+  const answer = document.getElementById('bluffTxt').value.trim();
+  if (!answer) { showErr('writeErr','כתוב משהו!'); return; }
+  socket.emit('submit_bluff', { code: roomCode, answer });
+  document.getElementById('bluffTxt').disabled = true;
+  document.getElementById('submitBluffBtn').disabled = true;
+  document.getElementById('submitBluffBtn').textContent = '✅ שלחת! מחכה לשאר...';
+}
+
+let myVote = null;
+function selectVote(choiceId, btn) {
+  if (myVote) return;
+  myVote = choiceId;
+  document.querySelectorAll('.choice-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  setTimeout(() => {
+    socket.emit('submit_vote', { code: roomCode, choiceId });
+    document.querySelectorAll('.choice-btn').forEach(b => b.disabled = true);
+  }, 250);
+}
+
+function requestNext() {
+  socket.emit('next_round', { code: roomCode });
+}
+
+function backLobby() {
+  if (socket) { socket.disconnect(); socket = null; }
+  players = {}; scores = {}; myVote = null; roomCode = ''; isHost = false;
+  showScreen('lobby');
+  document.getElementById('statusBar').style.display = 'none';
+}
+
+// ─── SCREENS ─────────────────────────────────────────────────────────────────
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('s-'+name).classList.add('active');
+  const showBar = ['write','vote','reveal'].includes(name);
+  document.getElementById('statusBar').style.display = showBar ? 'flex' : 'none';
+  if (showBar) updateStatusBar();
+}
+
+function renderPlayers() {
+  const avs = ['🦊','🐺','🦁','🐯','🦝','🐸','🦄','🐙','🦋','🐬','🦅','🦎'];
+  document.getElementById('playersGrid').innerHTML = Object.values(players).map((p,i) => `
+    <div class="player-chip ${p.isHost?'host':''}">
+      <span>${avs[i%avs.length]}</span>
+      <span>${p.name}</span>
+      ${p.isHost?'<span style="color:var(--gold)">👑</span>':''}
+    </div>
+  `).join('');
+}
+
+function updateStartBtn() {
+  const count = Object.keys(players).length;
+  document.getElementById('startBtn').style.display = count >= 2 ? 'block' : 'none';
+  document.getElementById('waitHint').textContent = count < 2 ? 'צריך לפחות 2 שחקנים' : `${count} שחקנים מחוברים — מוכן!`;
+}
+
+function showWriteScreen(round, total) {
+  myVote = null;
+  showScreen('write');
+  document.getElementById('writeBadge').textContent = `סיבוב ${round+1} מתוך ${total}`;
+  document.getElementById('writeCat').textContent = currentQ.categoryLabel || '';
+  document.getElementById('writeCat').style.color = '#4cc9f0';
+  document.getElementById('writeQ').textContent = currentQ.q;
+  document.getElementById('writeHint').textContent = `💡 ${currentQ.hint}`;
+  document.getElementById('bluffTxt').value = '';
+  document.getElementById('bluffTxt').disabled = false;
+  document.getElementById('submitBluffBtn').disabled = false;
+  document.getElementById('submitBluffBtn').textContent = '✅ שלח תשובה';
+  document.getElementById('bluffCounter').style.display = 'none';
+  document.getElementById('writeErr').textContent = '';
+  startTimer('timerFg','timerNum', 33, () => {
+    if (!document.getElementById('submitBluffBtn').disabled) {
+      const t = document.getElementById('bluffTxt').value.trim() || '...לא ידעתי 🤷';
+      socket.emit('submit_bluff', { code: roomCode, answer: t });
+      document.getElementById('bluffTxt').disabled = true;
+      document.getElementById('submitBluffBtn').disabled = true;
+      document.getElementById('submitBluffBtn').textContent = '⏱️ הזמן נגמר!';
+    }
+  });
+}
+
+function showVoteScreen(choices) {
+  showScreen('vote');
+  document.getElementById('voteBadge').textContent = `סיבוב — בחר תשובה!`;
+  document.getElementById('voteCat').textContent = currentQ.categoryLabel || '';
+  document.getElementById('voteQ').textContent = currentQ.q;
+  document.getElementById('voteCounter').style.display = 'none';
+  myVote = null;
+
+  document.getElementById('choicesList').innerHTML = choices.map((c, i) => `
+    <button class="choice-btn" onclick="selectVote('${c.id}',this)">
+      ${c.text}
+    </button>
+  `).join('');
+
+  startTimer('voteTimerFg','voteTimerNum', 28, () => {
+    if (!myVote) {
+      const first = document.querySelector('.choice-btn');
+      if (first) first.click();
+    }
+  });
+}
+
+function showRevealScreen(data) {
+  showScreen('reveal');
+  document.getElementById('revealQ').textContent = data.question.q;
+
+  const items = [];
+  // Real answer first
+  items.push(`
+    <div class="reveal-item" style="animation-delay:0s;border-color:var(--green)">
+      <div class="reveal-answer"><span class="tag tag-real">✅ נכון!</span>${data.question.a}</div>
+      <div class="reveal-who">התשובה האמיתית</div>
+    </div>
+  `);
+
+  // Bluffs
+  let delay = 0.12;
+  Object.entries(data.bluffs).forEach(([id, text]) => {
+    const author = players[id]?.name || '???';
+    const fooledCount = Object.values(data.votes).filter(v => v === id).length;
+    items.push(`
+      <div class="reveal-item" style="animation-delay:${delay}s">
+        <div class="reveal-answer"><span class="tag tag-bluff">🎭 בלוף</span>${text}</div>
+        <div class="reveal-who">מאת <strong>${author}</strong>${fooledCount > 0 ? ` · הטעה ${fooledCount} שחקן/ים 🎉` : ''}</div>
+      </div>
+    `);
+    delay += 0.12;
+  });
+  document.getElementById('revealList').innerHTML = items.join('');
+
+  // Round points
+  const pts = Object.entries(data.roundScores).filter(([,p]) => p > 0);
+  document.getElementById('revealRoundPts').innerHTML = pts.length
+    ? pts.map(([id,p]) => `<div style="color:var(--gold);font-weight:700">${players[id]?.name}: +${p} נק'</div>`).join('')
+    : '<div style="color:var(--muted)">אף אחד לא קיבל נקודות הפעם 😅</div>';
+
+  if (isHost && !data.isLastRound) {
+    document.getElementById('nextBtn').style.display = 'block';
+    document.getElementById('waitNextMsg').style.display = 'none';
+  } else if (isHost && data.isLastRound) {
+    document.getElementById('nextBtn').style.display = 'block';
+    document.getElementById('nextBtn').textContent = '🏆 לתוצאות הסופיות';
+    document.getElementById('waitNextMsg').style.display = 'none';
+  } else {
+    document.getElementById('nextBtn').style.display = 'none';
+    document.getElementById('waitNextMsg').style.display = 'block';
+  }
+
+  updateStatusBar();
+}
+
+function showFinalScreen() {
+  showScreen('final');
+  const sorted = Object.entries(scores).sort(([,a],[,b]) => b - a);
+  const medals = ['🥇','🥈','🥉'];
+  document.getElementById('finalList').innerHTML = sorted.map(([id,pts],i) => `
+    <div class="score-item" style="animation-delay:${i*0.15}s">
+      <div class="score-rank">${medals[i] || i+1}</div>
+      <div class="score-name">${players[id]?.name || '?'}</div>
+      <div class="score-pts">${pts}</div>
+    </div>
+  `).join('');
+  celebrate();
+}
+
+function updateStatusBar() {
+  document.getElementById('statusPl').textContent = Object.values(players).map(p=>p.name).join(', ');
+  document.getElementById('statusMe').textContent = `${myName} · ${scores[myId]||0} נק'`;
+}
+
+// ─── TIMER ───────────────────────────────────────────────────────────────────
+function startTimer(fgId, numId, seconds, onEnd) {
+  clearTimer();
+  let remaining = seconds;
+  const fg = document.getElementById(fgId);
+  const num = document.getElementById(numId);
+  const circ = 201;
+  function tick() {
+    const pct = remaining / seconds;
+    fg.style.strokeDashoffset = circ * (1 - pct);
+    fg.style.stroke = pct > 0.5 ? 'var(--accent3)' : pct > 0.25 ? 'var(--gold)' : 'var(--red)';
+    num.textContent = remaining;
+    if (remaining <= 0) { clearTimer(); onEnd(); }
+    remaining--;
+  }
+  tick();
+  timerInterval = setInterval(tick, 1000);
+}
+function clearTimer() {
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+}
+
+// ─── UTILS ───────────────────────────────────────────────────────────────────
+function showErr(id, msg) {
+  const el = document.getElementById(id);
+  if (el) { el.textContent = msg; setTimeout(() => el.textContent = '', 3000); }
+}
+
+function celebrate() {
+  const emojis = ['🎉','🎊','🏆','⭐','🎭','🥳','🎈','🎆'];
+  const layer = document.getElementById('confettiLayer');
+  for (let i = 0; i < 24; i++) {
+    setTimeout(() => {
+      const el = document.createElement('div');
+      el.className = 'emoji-float';
+      el.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+      el.style.left = Math.random() * 100 + 'vw';
+      el.style.top = '100vh';
+      el.style.animationDuration = (2 + Math.random() * 2) + 's';
+      layer.appendChild(el);
+      setTimeout(() => el.remove(), 4000);
+    }, i * 120);
+  }
+}
+
+// ─── AUTO-CONNECT FROM GAMEMODE PAGE ────────────────────────────────────────
+(function autoConnect() {
+  const params = new URLSearchParams(window.location.search);
+  const action = params.get('action');
+  const code   = params.get('code');
+  const savedName = localStorage.getItem('bluff_playerName');
+
+  if (!action) return;
+
+  // Pre-fill name if saved
+  if (savedName) {
+    const nameEl = document.getElementById('myName');
+    if (nameEl) nameEl.value = savedName;
+  }
+
+  connect();
+
+  // Wait for socket to connect then auto-trigger
+  const waitForSocket = setInterval(() => {
+    if (socket && socket.connected) {
+      clearInterval(waitForSocket);
+      if (action === 'create') {
+        myName = savedName || 'שחקן';
+        socket.emit('create_room', { name: myName });
+      } else if (action === 'join' && code) {
+        myName = savedName || 'שחקן';
+        socket.emit('join_room', { code: code.toUpperCase(), name: myName });
+      }
+    }
+  }, 100);
+})();
+</script>
+</body>
+</html>

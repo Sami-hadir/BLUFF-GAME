@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎮 בחר מצב משחק</title>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;700;900&family=Rubik:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#0f0f1a; --card:#1a1a2e; --card2:#16213e; --border:rgba(255,255,255,0.08);
+  --text:#eeeef5; --muted:#7777aa;
+  --purple:#7b2fff; --purple2:#9b5ffe; --cyan:#4cc9f0; --gold:#ffd60a;
+  --green:#06d6a0; --accent:#f72585;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{
+  background:var(--bg); color:var(--text);
+  font-family:'Rubik',sans-serif; min-height:100vh; overflow-x:hidden;
+}
+body::before{
+  content:''; position:fixed; inset:0;
+  background:
+    radial-gradient(ellipse at 60% 20%, rgba(123,47,255,.2) 0%, transparent 55%),
+    radial-gradient(ellipse at 10% 80%, rgba(76,201,240,.1) 0%, transparent 50%);
+  pointer-events:none; z-index:0;
+}
+
+.page{
+  position:relative; z-index:1;
+  max-width:900px; margin:0 auto; padding:40px 24px 100px;
+  min-height:100vh; display:flex; flex-direction:column;
+}
+
+/* BACK BTN */
+.back-btn{
+  width:44px; height:44px; border-radius:50%;
+  background:var(--gold); border:none; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.2rem; color:#000; font-weight:900;
+  transition:transform .2s, box-shadow .2s;
+  box-shadow:0 4px 16px rgba(255,214,10,.4);
+  flex-shrink:0; margin-bottom:32px;
+  text-decoration:none;
+}
+.back-btn:hover{ transform:scale(1.1); box-shadow:0 6px 20px rgba(255,214,10,.5); }
+
+/* TITLE */
+.page-title{
+  font-family:'Heebo',sans-serif; font-size:clamp(2rem,6vw,3rem); font-weight:900;
+  text-align:center; margin-bottom:36px;
+  font-style:italic;
+}
+
+/* MODE SELECT */
+.mode-row{
+  display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:20px;
+}
+.mode-card{
+  border-radius:20px; padding:32px 20px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px;
+  cursor:pointer; transition:transform .2s, box-shadow .2s;
+  border:2px solid transparent; position:relative; overflow:hidden;
+}
+.mode-card:hover{ transform:translateY(-4px); }
+.mode-card:active{ transform:scale(.97); }
+
+.mode-card.regular{
+  background:var(--card2); border-color:rgba(255,255,255,.1);
+}
+.mode-card.regular:hover{ border-color:rgba(255,255,255,.25); }
+.mode-card.regular.selected{ border-color:var(--muted); background:#1e2235; }
+
+.mode-card.bluff{
+  background:linear-gradient(135deg, var(--purple), var(--purple2));
+  box-shadow:0 8px 30px rgba(123,47,255,.4);
+}
+.mode-card.bluff:hover{ box-shadow:0 14px 40px rgba(123,47,255,.55); }
+.mode-card.bluff.selected{ box-shadow:0 0 0 3px var(--purple2), 0 14px 40px rgba(123,47,255,.55); }
+
+.mode-icon{
+  width:56px; height:56px; border-radius:16px;
+  background:rgba(255,255,255,.12); display:flex; align-items:center; justify-content:center;
+  font-size:1.8rem;
+}
+.mode-card.regular .mode-icon{ background:rgba(255,255,255,.07); }
+.mode-name{
+  font-family:'Heebo',sans-serif; font-size:1.4rem; font-weight:900;
+  color:var(--text);
+}
+.mode-card.regular .mode-name{ color:var(--muted); }
+.mode-sub{ font-size:.82rem; color:rgba(255,255,255,.6); text-align:center; }
+.mode-card.regular .mode-sub{ color:var(--muted); }
+
+.selected-check{
+  position:absolute; top:12px; left:12px; width:24px; height:24px;
+  background:rgba(255,255,255,.2); border-radius:50%;
+  display:none; align-items:center; justify-content:center; font-size:.8rem;
+}
+.mode-card.selected .selected-check{ display:flex; }
+
+/* QUICK JOIN */
+.quick-join{
+  background:var(--card); border:1px solid var(--border); border-radius:20px;
+  padding:18px 20px; margin-bottom:20px;
+}
+.quick-join-label{
+  display:flex; align-items:center; gap:8px;
+  font-size:.85rem; color:var(--muted); font-weight:600; margin-bottom:12px;
+}
+.quick-join-row{ display:flex; gap:10px; }
+.code-input{
+  flex:1; padding:13px 18px; background:var(--card2);
+  border:2px solid var(--border); border-radius:14px;
+  color:var(--text); font-family:'Rubik',sans-serif; font-size:1.1rem;
+  text-align:center; letter-spacing:5px; text-transform:uppercase;
+  transition:border-color .3s;
+}
+.code-input:focus{ outline:none; border-color:var(--cyan); }
+.code-input::placeholder{ letter-spacing:3px; color:var(--muted); font-size:.95rem; }
+.join-btn{
+  padding:13px 22px; border:none; border-radius:14px;
+  background:var(--card2); color:var(--text);
+  font-family:'Rubik',sans-serif; font-size:.9rem; font-weight:700;
+  cursor:pointer; display:flex; align-items:center; gap:8px;
+  transition:all .2s; border:1px solid var(--border);
+  white-space:nowrap;
+}
+.join-btn:hover{ background:#1e2235; border-color:rgba(255,255,255,.2); }
+.join-btn:active{ transform:scale(.97); }
+
+/* ACTION CARDS */
+.action-row{
+  display:grid; grid-template-columns:1fr 1.1fr 1.1fr; gap:14px;
+}
+.action-card{
+  border-radius:20px; padding:22px 18px;
+  display:flex; flex-direction:column; justify-content:flex-end; gap:6px;
+  cursor:pointer; transition:transform .2s, box-shadow .2s;
+  min-height:110px; position:relative; overflow:hidden;
+}
+.action-card:hover{ transform:translateY(-4px); }
+.action-card:active{ transform:scale(.97); }
+
+.action-card.soon{
+  background:var(--card); border:1px solid var(--border);
+  cursor:default;
+}
+.action-card.soon:hover{ transform:none; }
+
+.action-card.private{
+  background:linear-gradient(135deg, #7b2fff, #b24bff);
+  box-shadow:0 8px 28px rgba(123,47,255,.4);
+}
+.action-card.private:hover{ box-shadow:0 14px 38px rgba(123,47,255,.55); }
+
+.action-card.public{
+  background:linear-gradient(135deg, #00b4d8, #4cc9f0);
+  box-shadow:0 8px 28px rgba(76,201,240,.35);
+}
+.action-card.public:hover{ box-shadow:0 14px 38px rgba(76,201,240,.5); }
+
+.action-icon-wrap{
+  position:absolute; top:16px; left:16px; width:42px; height:42px;
+  background:rgba(255,255,255,.15); border-radius:12px;
+  display:flex; align-items:center; justify-content:center; font-size:1.3rem;
+}
+.action-card.soon .action-icon-wrap{ background:rgba(255,255,255,.06); }
+
+.action-name{
+  font-family:'Heebo',sans-serif; font-size:1.1rem; font-weight:900; color:#fff;
+}
+.action-card.soon .action-name{ color:var(--muted); }
+.action-sub{ font-size:.78rem; color:rgba(255,255,255,.6); }
+.action-card.soon .action-sub{ color:#3a3a5a; }
+
+.soon-badge{
+  position:absolute; top:14px; right:14px;
+  background:rgba(255,255,255,.08); border-radius:8px; padding:3px 9px;
+  font-size:.7rem; color:var(--muted); font-weight:600;
+}
+
+/* BOTTOM BAR */
+.bottom-bar{
+  position:fixed; bottom:0; left:0; right:0; z-index:100;
+  background:rgba(15,15,26,.97); backdrop-filter:blur(20px);
+  border-top:1px solid var(--border);
+  padding:16px 24px 24px;
+  display:flex; justify-content:center;
+}
+.start-btn{
+  width:100%; max-width:500px; padding:17px;
+  background:linear-gradient(135deg, var(--purple), var(--purple2));
+  border:none; border-radius:16px; color:#fff;
+  font-family:'Heebo',sans-serif; font-size:1.2rem; font-weight:900;
+  cursor:pointer; transition:all .2s;
+  box-shadow:0 6px 24px rgba(123,47,255,.45);
+  display:flex; align-items:center; justify-content:center; gap:10px;
+}
+.start-btn:hover{ transform:translateY(-2px); box-shadow:0 10px 32px rgba(123,47,255,.6); }
+.start-btn:active{ transform:scale(.98); }
+.start-btn:disabled{ opacity:.4; cursor:default; transform:none; box-shadow:none; }
+
+/* MODAL */
+.overlay{
+  display:none; position:fixed; inset:0;
+  background:rgba(0,0,0,.75); backdrop-filter:blur(8px);
+  z-index:200; align-items:flex-end; justify-content:center;
+}
+.overlay.open{ display:flex; }
+.modal{
+  background:var(--card); border-radius:28px 28px 0 0;
+  padding:32px 28px 48px; width:100%; max-width:500px;
+  animation:slideUp .35s cubic-bezier(.34,1.56,.64,1); position:relative;
+}
+@keyframes slideUp{ from{transform:translateY(100%)} to{transform:translateY(0)} }
+.modal h2{ font-family:'Heebo',sans-serif; font-size:1.5rem; font-weight:900; text-align:center; margin-bottom:6px; }
+.modal-sub{ text-align:center; color:var(--muted); font-size:.88rem; margin-bottom:22px; }
+.modal-mode-badge{
+  display:inline-flex; align-items:center; gap:6px;
+  padding:5px 14px; border-radius:20px; font-size:.82rem; font-weight:700;
+  margin:0 auto 20px; display:block; width:fit-content;
+}
+.modal-mode-badge.bluff-badge{ background:rgba(123,47,255,.2); color:var(--purple2); border:1px solid var(--purple2); }
+.modal-mode-badge.regular-badge{ background:rgba(76,201,240,.15); color:var(--cyan); border:1px solid var(--cyan); }
+.modal-input{
+  width:100%; padding:14px; background:rgba(255,255,255,.06);
+  border:2px solid var(--border); border-radius:14px; color:var(--text);
+  font-family:'Rubik',sans-serif; font-size:1.1rem;
+  text-align:right; margin-bottom:10px; transition:border-color .3s;
+}
+.modal-input:focus{ outline:none; border-color:var(--purple2); }
+.modal-btn{
+  width:100%; padding:15px; border:none; border-radius:14px;
+  font-family:'Rubik',sans-serif; font-size:1rem; font-weight:700;
+  cursor:pointer; margin-bottom:8px; transition:all .2s;
+}
+.modal-primary{
+  background:linear-gradient(135deg,var(--purple),var(--purple2));
+  color:#fff; box-shadow:0 4px 18px rgba(123,47,255,.4);
+}
+.modal-primary:hover{ transform:translateY(-2px); }
+.modal-close{
+  position:absolute; top:18px; left:20px;
+  background:none; border:none; color:var(--muted); font-size:1.4rem; cursor:pointer;
+}
+
+/* ANIMATIONS */
+@keyframes fadeUp{ from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+.mode-row{ animation:fadeUp .35s ease both; }
+.quick-join{ animation:fadeUp .35s .08s ease both; }
+.action-row{ animation:fadeUp .35s .16s ease both; }
+
+@media(max-width:600px){
+  .action-row{ grid-template-columns:1fr 1fr; }
+  .action-card.soon{ display:none; }
+  .page{ padding:28px 16px 100px; }
+}
+@media(max-width:400px){
+  .mode-row{ grid-template-columns:1fr; }
+}
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <!-- BACK -->
+  <a href="home.html" class="back-btn">←</a>
+
+  <!-- TITLE -->
+  <div class="page-title">בחר מצב משחק</div>
+
+  <!-- MODE SELECT -->
+  <div class="mode-row">
+    <div class="mode-card regular" id="modeRegular" onclick="selectMode('regular')">
+      <div class="selected-check">✓</div>
+      <div class="mode-icon">⚔️</div>
+      <div class="mode-name">רגיל</div>
+      <div class="mode-sub">4 תשובות · 1 נכונה</div>
+    </div>
+    <div class="mode-card bluff selected" id="modeBluff" onclick="selectMode('bluff')">
+      <div class="selected-check">✓</div>
+      <div class="mode-icon">🎭</div>
+      <div class="mode-name">בלוף</div>
+      <div class="mode-sub">הטע את היריבים</div>
+    </div>
+  </div>
+
+  <!-- QUICK JOIN -->
+  <div class="quick-join">
+    <div class="quick-join-label">
+      <span>#</span> הצטרפות מהירה עם קוד
+    </div>
+    <div class="quick-join-row">
+      <input class="code-input" id="quickCode" placeholder="1 2 3 4" maxlength="4" />
+      <button class="join-btn" onclick="quickJoin()">כנס ←</button>
+    </div>
+  </div>
+
+  <!-- ACTION CARDS -->
+  <div class="action-row">
+    <div class="action-card soon">
+      <div class="action-icon-wrap">🔜</div>
+      <div class="soon-badge">בקרוב</div>
+      <div class="action-name">בקרוב...</div>
+      <div class="action-sub">תכונה חדשה</div>
+    </div>
+    <div class="action-card private" onclick="openCreateModal()">
+      <div class="action-icon-wrap">➕</div>
+      <div class="action-name">צור חדר פרטי</div>
+      <div class="action-sub">פתח חדר לחברים</div>
+    </div>
+    <div class="action-card public" onclick="joinPublic()">
+      <div class="action-icon-wrap">🌐</div>
+      <div class="action-name">משחק רשת</div>
+      <div class="action-sub">הצטרף לחדרים פתוחים</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- BOTTOM START BTN -->
+<div class="bottom-bar">
+  <button class="start-btn" onclick="openCreateModal()">
+    🎮 צור חדר — <span id="modeLabel">בלוף</span>
+  </button>
+</div>
+
+<!-- CREATE ROOM MODAL -->
+<div class="overlay" id="overlay" onclick="closeOut(event)">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <h2>🎮 צור חדר חדש</h2>
+    <p class="modal-sub">הגדר את פרטי החדר שלך</p>
+    <div class="modal-mode-badge bluff-badge" id="modalModeBadge">🎭 מצב בלוף</div>
+    <input class="modal-input" id="playerName" placeholder="השם שלך" maxlength="20" />
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+      <select class="modal-input" id="roundsSel" style="cursor:pointer;">
+        <option value="5">5 סיבובים</option>
+        <option value="8">8 סיבובים</option>
+        <option value="10">10 סיבובים</option>
+      </select>
+      <select class="modal-input" id="diffSel" style="cursor:pointer;">
+        <option value="all">כל הקטגוריות</option>
+        <option value="trivia">🧠 טריוויה</option>
+        <option value="absurd">😂 אבסורד</option>
+        <option value="friends">👥 חברים</option>
+        <option value="popculture">🎬 תרבות פופ</option>
+      </select>
+    </div>
+    <button class="modal-btn modal-primary" onclick="createRoom()">🚀 צור חדר!</button>
+  </div>
+</div>
+
+<script>
+let selectedMode = 'bluff';
+
+function selectMode(mode){
+  selectedMode = mode;
+  document.getElementById('modeRegular').classList.toggle('selected', mode==='regular');
+  document.getElementById('modeBluff').classList.toggle('selected', mode==='bluff');
+  document.getElementById('modeLabel').textContent = mode==='bluff' ? 'בלוף' : 'רגיל';
+
+  const badge = document.getElementById('modalModeBadge');
+  if(mode==='bluff'){
+    badge.className='modal-mode-badge bluff-badge';
+    badge.textContent='🎭 מצב בלוף';
+  } else {
+    badge.className='modal-mode-badge regular-badge';
+    badge.textContent='⚔️ מצב רגיל';
+  }
+}
+
+function quickJoin(){
+  const code = document.getElementById('quickCode').value.trim().toUpperCase();
+  if(code.length !== 4){
+    document.getElementById('quickCode').style.borderColor='#ef233c';
+    setTimeout(()=>document.getElementById('quickCode').style.borderColor='', 1200);
+    return;
+  }
+  // Save mode and go
+  localStorage.setItem('bluff_gamemode', selectedMode);
+  window.location.href = 'index.html?action=join&code=' + code;
+}
+
+function openCreateModal(){
+  document.getElementById('overlay').classList.add('open');
+  document.getElementById('playerName').focus();
+}
+function closeModal(){ document.getElementById('overlay').classList.remove('open'); }
+function closeOut(e){ if(e.target===document.getElementById('overlay')) closeModal(); }
+
+function createRoom(){
+  const name = document.getElementById('playerName').value.trim();
+  if(!name){
+    document.getElementById('playerName').style.borderColor='#ef233c';
+    setTimeout(()=>document.getElementById('playerName').style.borderColor='', 1200);
+    return;
+  }
+  // Save settings
+  localStorage.setItem('bluff_playerName', name);
+  localStorage.setItem('bluff_gamemode', selectedMode);
+  localStorage.setItem('bluff_rounds', document.getElementById('roundsSel').value);
+  localStorage.setItem('bluff_category', document.getElementById('diffSel').value);
+  window.location.href = 'index.html?action=create';
+}
+
+function joinPublic(){
+  // For now show a toast
+  showToast('🔜 משחק רשת פתוח — בקרוב!');
+}
+
+function showToast(msg){
+  const t = document.createElement('div');
+  t.textContent = msg;
+  Object.assign(t.style, {
+    position:'fixed', bottom:'100px', left:'50%', transform:'translateX(-50%)',
+    background:'#1a1a2e', border:'1px solid rgba(255,255,255,.15)',
+    color:'#eeeef5', padding:'12px 24px', borderRadius:'14px',
+    fontFamily:'Rubik,sans-serif', fontWeight:'600', fontSize:'.9rem',
+    zIndex:'999', whiteSpace:'nowrap',
+    animation:'fadeUp .3s ease both'
+  });
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(), 2500);
+}
+
+// Pre-fill name if saved
+const savedName = localStorage.getItem('bluff_playerName');
+if(savedName) document.getElementById('playerName').value = savedName;
+
+// Handle ?mode param from home
+const params = new URLSearchParams(window.location.search);
+if(params.get('mode')) selectMode(params.get('mode'));
+</script>
+</body>
+</html>
